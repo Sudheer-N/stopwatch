@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  
+  <!-- Mobile Web App / Add to Home Screen Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TalkWatch" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#020617" />
+
+  <title>Talking Stopwatch</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 min-h-dvh flex flex-col items-center justify-between p-4 sm:p-6 overflow-x-hidden">
+
+  <!-- Main App Container -->
+  <main class="w-full max-w-md flex flex-col flex-1 justify-between gap-4">
+
+    <!-- Top Header & Status Bar -->
+    <header class="flex items-center justify-between pt-1">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <!-- Stopwatch Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2 2"></path>
+            <path d="M9 2h6"></path>
+            <path d="M12 2v3"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">TalkWatch</h1>
+          <p class="text-[11px] text-slate-400 font-medium">Voice Stopwatch</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Wake Lock Badge & Mute Button -->
+      <div class="flex items-center gap-2">
+        <!-- Wake Lock Status Badge -->
+        <div id="wakeLockBadge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-medium text-slate-400 transition-colors duration-300" title="Screen Wake Lock Status">
+          <span id="wakeLockDot" class="w-2 h-2 rounded-full bg-slate-600 transition-colors duration-300"></span>
+          <span id="wakeLockText">Awake: Off</span>
+        </div>
+
+        <!-- Mute / Unmute Toggle -->
+        <button id="muteBtn" type="button" aria-label="Toggle Voice Mute" class="p-2.5 rounded-full bg-slate-900 border border-slate-800 text-emerald-400 hover:bg-slate-800 active:scale-95 transition-all">
+          <!-- Unmuted Icon -->
+          <svg id="iconVolumeOn" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <!-- Muted Icon (Hidden by default) -->
+          <svg id="iconVolumeOff" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Inline Notification Banner (replaces alert()) -->
+    <div id="statusBanner" class="hidden px-3.5 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium text-center"></div>
+
+    <!-- Primary Timer Display Card -->
+    <section id="timerCard" class="relative flex flex-col items-center justify-center py-8 px-6 rounded-3xl bg-slate-900/80 border border-slate-800/90 shadow-2xl transition-all duration-500">
+      <!-- Subtle Pulse Indicator when Running -->
+      <div id="runningIndicator" class="opacity-0 flex items-center gap-1.5 mb-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold tracking-wide uppercase transition-opacity duration-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span>Counting</span>
+      </div>
+
+      <!-- Large Total Seconds Readout -->
+      <div class="flex items-baseline justify-center">
+        <span id="secondsDisplay" class="text-7xl sm:text-8xl font-extrabold tracking-tight text-white tabular-nums leading-none">0</span>
+        <span class="ml-1.5 text-xl sm:text-2xl font-semibold text-slate-500">s</span>
+      </div>
+
+      <!-- Formatted MM:SS.d Sub-display -->
+      <div id="formattedDisplay" class="mt-3 text-xl sm:text-2xl font-semibold text-slate-400 tabular-nums tracking-wider">
+        00:00<span class="text-slate-600 text-lg">.0</span>
+      </div>
+
+      <!-- Last Spoken Hint -->
+      <p id="speechStatus" class="mt-4 text-xs text-slate-500 font-medium h-4">
+        Tap Start to begin counting out loud
+      </p>
+    </section>
+
+    <!-- Primary Thumb-Friendly Controls -->
+    <section class="grid grid-cols-3 gap-3">
+      <!-- Start / Pause Button (2 columns wide) -->
+      <button id="startPauseBtn" type="button" class="col-span-2 min-h-[64px] rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-lg shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2.5 transition-all">
+        <svg id="iconPlay" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+          <polygon points="6 4 20 12 6 20 6 4"></polygon>
+        </svg>
+        <svg id="iconPause" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 fill-current hidden" viewBox="0 0 24 24">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+        <span id="startPauseText">Start</span>
+      </button>
+
+      <!-- Reset Button -->
+      <button id="resetBtn" type="button" class="col-span-1 min-h-[64px] rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] border border-slate-800 text-slate-300 font-semibold text-base flex items-center justify-center gap-2 transition-all">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span>Reset</span>
+      </button>
+    </section>
+
+    <!-- Settings Panel -->
+    <section class="rounded-3xl bg-slate-900/70 border border-slate-800/80 p-4 space-y-4">
+      
+      <!-- Announce Interval Selector -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Announce Every</label>
+          <span id="intervalLabel" class="text-xs font-medium text-emerald-400">1 sec</span>
+        </div>
+        <div id="intervalGroup" class="grid grid-cols-5 gap-1.5">
+          <button type="button" data-interval="1" class="interval-btn py-2 rounded-xl text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">1s</button>
+          <button type="button" data-interval="5" class="interval-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800">5s</button>
+          <button type="button" data-interval="10" class="interval-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800">10s</button>
+          <button type="button" data-interval="30" class="interval-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800">30s</button>
+          <button type="button" data-interval="60" class="interval-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800">60s</button>
+        </div>
+      </div>
+
+      <!-- Speech Rate Selector -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Speech Speed</label>
+          <span id="rateLabel" class="text-xs font-medium text-emerald-400">1.25x</span>
+        </div>
+        <div id="rateGroup" class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-rate="1.0" class="rate-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800">1.0x</button>
+          <button type="button" data-rate="1.25" class="rate-btn py-2 rounded-xl text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">1.25x</button>
+          <button type="button" data-rate="1.5" class="rate-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800">1.5x</button>
+          <button type="button" data-rate="1.75" class="rate-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800">1.75x</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Voice Picker -->
+      <div class="pt-1 border-t border-slate-800/80">
+        <button id="voiceToggleBtn" type="button" class="w-full flex items-center justify-between py-1 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors">
+          <span class="uppercase tracking-wider">Voice Settings</span>
+          <svg id="voiceChevron" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div id="voicePanel" class="hidden mt-3 flex items-center gap-2">
+          <select id="voiceSelect" class="flex-1 min-w-0 bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500/50 truncate">
+            <option value="">System Default Voice</option>
+          </select>
+          <button id="testVoiceBtn" type="button" class="shrink-0 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold transition-all">
+            Test
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * TalkWatch - Mobile-First Talking Stopwatch
+     * Uses drift-corrected performance.now() timing, Web Speech API with
+     * mobile audio unlock & queue cancellation, and Screen Wake Lock API.
+     */
+    (function () {
+      'use strict';
+
+      // --- DOM Elements ---
+      const secondsDisplay = document.getElementById('secondsDisplay');
+      const formattedDisplay = document.getElementById('formattedDisplay');
+      const speechStatus = document.getElementById('speechStatus');
+      const timerCard = document.getElementById('timerCard');
+      const runningIndicator = document.getElementById('runningIndicator');
+
+      const startPauseBtn = document.getElementById('startPauseBtn');
+      const startPauseText = document.getElementById('startPauseText');
+      const iconPlay = document.getElementById('iconPlay');
+      const iconPause = document.getElementById('iconPause');
+      const resetBtn = document.getElementById('resetBtn');
+
+      const muteBtn = document.getElementById('muteBtn');
+      const iconVolumeOn = document.getElementById('iconVolumeOn');
+      const iconVolumeOff = document.getElementById('iconVolumeOff');
+
+      const wakeLockBadge = document.getElementById('wakeLockBadge');
+      const wakeLockDot = document.getElementById('wakeLockDot');
+      const wakeLockText = document.getElementById('wakeLockText');
+      const statusBanner = document.getElementById('statusBanner');
+
+      const intervalButtons = document.querySelectorAll('.interval-btn');
+      const intervalLabel = document.getElementById('intervalLabel');
+      const rateButtons = document.querySelectorAll('.rate-btn');
+      const rateLabel = document.getElementById('rateLabel');
+
+      const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+      const voiceChevron = document.getElementById('voiceChevron');
+      const voicePanel = document.getElementById('voicePanel');
+      const voiceSelect = document.getElementById('voiceSelect');
+      const testVoiceBtn = document.getElementById('testVoiceBtn');
+
+      // --- Application State ---
+      let isRunning = false;
+      let startTime = 0;           // performance.now() timestamp when started/resumed
+      let accumulatedMs = 0;       // Elapsed ms accumulated before the current run
+      let lastSpokenSecond = 0;    // Tracks the last whole second spoken to avoid duplicates
+      let rafId = null;            // requestAnimationFrame ID
+      let fallbackInterval = null; // Backup timer in case rAF is throttled
+
+      // Speech & Settings State
+      let announceInterval = 1;    // Seconds between announcements (1, 5, 10, 30, 60)
+      let speechRate = 1.25;       // Default 1.25x so multi-syllable numbers fit in 1s
+      let isMuted = false;
+      let audioUnlocked = false;
+      let voices = [];
+      let selectedVoiceURI = '';
+
+      // Wake Lock State
+      let wakeLockSentinel = null;
+      const supportsSpeech = 'speechSynthesis' in window;
+      const supportsWakeLock = 'wakeLock' in navigator;
+
+      // --- Helper: Show Non-Blocking Status Message ---
+      function showBanner(message) {
+        statusBanner.textContent = message;
+        statusBanner.classList.remove('hidden');
+      }
+
+      // --- Speech Synthesis Setup ---
+      function loadVoices() {
+        if (!supportsSpeech) return;
+        try {
+          voices = window.speechSynthesis.getVoices();
+          if (!voices.length) return;
+
+          const currentSelection = voiceSelect.value || selectedVoiceURI;
+          voiceSelect.innerHTML = '<option value="">System Default Voice</option>';
+
+          // Sort English voices first for convenience, then alphabetically
+          const sortedVoices = [...voices].sort((a, b) => {
+            const aEn = a.lang.toLowerCase().startsWith('en') ? 0 : 1;
+            const bEn = b.lang.toLowerCase().startsWith('en') ? 0 : 1;
+            if (aEn !== bEn) return aEn - bEn;
+            return a.name.localeCompare(b.name);
+          });
+
+          sortedVoices.forEach((voice) => {
+            const option = document.createElement('option');
+            option.value = voice.voiceURI;
+            option.textContent = `${voice.name} (${voice.lang})`;
+            if (voice.voiceURI === currentSelection) {
+              option.selected = true;
+            }
+            voiceSelect.appendChild(option);
+          });
+        } catch (err) {
+          console.error('Error loading voices:', err);
+        }
+      }
+
+      if (supportsSpeech) {
+        loadVoices();
+        if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+          window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+      } else {
+        showBanner('Your browser does not support Web Speech API. Timer will run silently.');
+      }
+
+      /**
+       * Mobile Safeguard #1: Unlock SpeechSynthesis inside a direct user tap.
+       * iOS Safari and Android Chrome block audio unless triggered by a user gesture.
+       */
+      function unlockMobileAudio() {
+        if (!supportsSpeech || audioUnlocked) return;
+        try {
+          window.speechSynthesis.cancel();
+          const unlockUtterance = new SpeechSynthesisUtterance('');
+          unlockUtterance.volume = 0;
+          window.speechSynthesis.speak(unlockUtterance);
+          audioUnlocked = true;
+        } catch (err) {
+          console.warn('Audio unlock warning:', err);
+        }
+      }
+
+      /**
+       * Speak a given text string cleanly.
+       * Mobile Safeguard #2: Always cancel() before speak() to prevent queue lag.
+       */
+      function speakText(text) {
+        if (!supportsSpeech || isMuted) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(String(text));
+          utterance.rate = speechRate;
+          utterance.pitch = 1.0;
+          utterance.volume = 1.0;
+
+          if (selectedVoiceURI) {
+            const chosen = voices.find((v) => v.voiceURI === selectedVoiceURI);
+            if (chosen) utterance.voice = chosen;
+          }
+
+          window.speechSynthesis.speak(utterance);
+        } catch (err) {
+          console.error('Speech error:', err);
+        }
+      }
+
+      // --- Screen Wake Lock Management ---
+      function updateWakeLockUI(state) {
+        if (state === 'active') {
+          wakeLockDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] transition-colors duration-300';
+          wakeLockText.textContent = 'Awake: On';
+          wakeLockBadge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-medium text-emerald-300 transition-colors duration-300';
+        } else if (state === 'unsupported') {
+          wakeLockDot.className = 'w-2 h-2 rounded-full bg-slate-600';
+          wakeLockText.textContent = 'Awake: N/A';
+          wakeLockBadge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-medium text-slate-500';
+        } else {
+          wakeLockDot.className = 'w-2 h-2 rounded-full bg-slate-600 transition-colors duration-300';
+          wakeLockText.textContent = 'Awake: Off';
+          wakeLockBadge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-medium text-slate-400 transition-colors duration-300';
+        }
+      }
+
+      if (!supportsWakeLock) {
+        updateWakeLockUI('unsupported');
+      }
+
+      /**
+       * Mobile Safeguard #3: Request Screen Wake Lock while running.
+       */
+      async function requestWakeLock() {
+        if (!supportsWakeLock) return;
+        try {
+          if (wakeLockSentinel) return; // Already active
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          updateWakeLockUI('active');
+
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+            if (!isRunning) {
+              updateWakeLockUI('off');
+            }
+          });
+        } catch (err) {
+          console.warn('Wake Lock request failed:', err.message);
+          updateWakeLockUI('off');
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (wakeLockSentinel) {
+          try {
+            await wakeLockSentinel.release();
+          } catch (err) {
+            console.warn('Wake Lock release error:', err);
+          } finally {
+            wakeLockSentinel = null;
+            updateWakeLockUI('off');
+          }
+        } else if (supportsWakeLock) {
+          updateWakeLockUI('off');
+        }
+      }
+
+      // Re-acquire Wake Lock if user switches back to this tab while running
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && isRunning) {
+          requestWakeLock();
+        }
+      });
+
+      // --- Drift-Corrected Timer Core ---
+      function getElapsedMs() {
+        if (!isRunning) return accumulatedMs;
+        return accumulatedMs + (performance.now() - startTime);
+      }
+
+      function renderTime(totalMs) {
+        const totalSeconds = Math.floor(totalMs / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const remSeconds = totalSeconds % 60;
+        const tenths = Math.floor((totalMs % 1000) / 100);
+
+        secondsDisplay.textContent = totalSeconds;
+        const mm = String(minutes).padStart(2, '0');
+        const ss = String(remSeconds).padStart(2, '0');
+        formattedDisplay.innerHTML = `${mm}:${ss}<span class="text-slate-600 text-lg">.${tenths}</span>`;
+
+        // Check if we crossed a new integer second boundary
+        if (isRunning && totalSeconds > lastSpokenSecond) {
+          lastSpokenSecond = totalSeconds;
+
+          if (totalSeconds % announceInterval === 0) {
+            speakText(totalSeconds);
+            speechStatus.textContent = isMuted
+              ? `Muted (reached ${totalSeconds}s)`
+              : `Spoke: "${totalSeconds}"`;
+          }
+        }
+      }
+
+      function tick() {
+        if (!isRunning) return;
+        renderTime(getElapsedMs());
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // --- Controls: Start / Pause / Reset ---
+      function setRunningUI(running) {
+        if (running) {
+          startPauseBtn.className = 'col-span-2 min-h-[64px] rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-bold text-lg shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2.5 transition-all';
+          startPauseText.textContent = 'Pause';
+          iconPlay.classList.add('hidden');
+          iconPause.classList.remove('hidden');
+
+          timerCard.classList.add('border-emerald-500/40', 'shadow-emerald-500/10');
+          timerCard.classList.remove('border-slate-800/90');
+          runningIndicator.classList.remove('opacity-0');
+        } else {
+          startPauseBtn.className = 'col-span-2 min-h-[64px] rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-lg shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2.5 transition-all';
+          startPauseText.textContent = accumulatedMs > 0 ? 'Resume' : 'Start';
+          iconPlay.classList.remove('hidden');
+          iconPause.classList.add('hidden');
+
+          timerCard.classList.remove('border-emerald-500/40', 'shadow-emerald-500/10');
+          timerCard.classList.add('border-slate-800/90');
+          runningIndicator.classList.add('opacity-0');
+        }
+      }
+
+      function startTimer() {
+        // Unlock mobile audio inside the direct click event
+        unlockMobileAudio();
+
+        isRunning = true;
+        startTime = performance.now();
+        setRunningUI(true);
+        requestWakeLock();
+
+        speechStatus.textContent = isMuted ? 'Running (Muted)' : 'Listening for next count...';
+
+        // Start smooth rAF loop + lightweight 200ms fallback for reliable speech ticks
+        rafId = requestAnimationFrame(tick);
+        fallbackInterval = setInterval(() => {
+          if (isRunning) renderTime(getElapsedMs());
+        }, 200);
+      }
+
+      function pauseTimer() {
+        if (!isRunning) return;
+        accumulatedMs += performance.now() - startTime;
+        isRunning = false;
+
+        if (rafId) cancelAnimationFrame(rafId);
+        if (fallbackInterval) clearInterval(fallbackInterval);
+        if (supportsSpeech) window.speechSynthesis.cancel();
+
+        renderTime(accumulatedMs);
+        setRunningUI(false);
+        releaseWakeLock();
+        speechStatus.textContent = 'Paused';
+      }
+
+      function resetTimer() {
+        isRunning = false;
+        accumulatedMs = 0;
+        startTime = 0;
+        lastSpokenSecond = 0;
+
+        if (rafId) cancelAnimationFrame(rafId);
+        if (fallbackInterval) clearInterval(fallbackInterval);
+        if (supportsSpeech) window.speechSynthesis.cancel();
+
+        renderTime(0);
+        setRunningUI(false);
+        releaseWakeLock();
+        speechStatus.textContent = 'Tap Start to begin counting out loud';
+      }
+
+      // --- Event Listeners ---
+      startPauseBtn.addEventListener('click', () => {
+        if (isRunning) {
+          pauseTimer();
+        } else {
+          startTimer();
+        }
+      });
+
+      resetBtn.addEventListener('click', resetTimer);
+
+      // Mute / Unmute Toggle
+      muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        if (isMuted) {
+          if (supportsSpeech) window.speechSynthesis.cancel();
+          iconVolumeOn.classList.add('hidden');
+          iconVolumeOff.classList.remove('hidden');
+          muteBtn.classList.replace('text-emerald-400', 'text-rose-400');
+          if (isRunning) speechStatus.textContent = 'Running (Muted)';
+        } else {
+          unlockMobileAudio();
+          iconVolumeOn.classList.remove('hidden');
+          iconVolumeOff.classList.add('hidden');
+          muteBtn.classList.replace('text-rose-400', 'text-emerald-400');
+          if (isRunning) speechStatus.textContent = 'Voice unmuted';
+        }
+      });
+
+      // Announce Interval Selector
+      intervalButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          announceInterval = parseInt(btn.dataset.interval, 10);
+          intervalLabel.textContent = `${announceInterval} sec`;
+
+          intervalButtons.forEach((b) => {
+            b.className = 'interval-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800';
+          });
+          btn.className = 'interval-btn py-2 rounded-xl text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        });
+      });
+
+      // Speech Rate Selector
+      rateButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          speechRate = parseFloat(btn.dataset.rate);
+          rateLabel.textContent = `${speechRate}x`;
+
+          rateButtons.forEach((b) => {
+            b.className = 'rate-btn py-2 rounded-xl text-xs font-semibold transition-all bg-slate-950/60 text-slate-400 border border-slate-800 hover:bg-slate-800';
+          });
+          btn.className = 'rate-btn py-2 rounded-xl text-xs font-semibold transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        });
+      });
+
+      // Collapsible Voice Panel
+      voiceToggleBtn.addEventListener('click', () => {
+        const isHidden = voicePanel.classList.toggle('hidden');
+        voiceChevron.classList.toggle('rotate-180', !isHidden);
+        if (!isHidden && voices.length === 0) {
+          loadVoices();
+        }
+      });
+
+      voiceSelect.addEventListener('change', (e) => {
+        selectedVoiceURI = e.target.value;
+      });
+
+      testVoiceBtn.addEventListener('click', () => {
+        unlockMobileAudio();
+        if (isMuted) {
+          speechStatus.textContent = 'Unmute to test voice';
+          return;
+        }
+        speakText('1, 2, 3');
+      });
+
+      // Initial render
+      renderTime(0);
+    })();
+  </script>
+</body>
+</html>
